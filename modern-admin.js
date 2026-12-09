@@ -778,11 +778,11 @@ const AK_CATALOG_PDF_FONT="AAEAAAASAQAABAAgR0RFRgLh80EAAAEsAAAFxkdQT1MVIAsaAAAG9
     const response = await fetch(requestUrl, {signal:AbortSignal.timeout(20000),cache:'force-cache'});
     if (!response.ok) throw Error('A product photo could not load. Please retry.');
     const bitmap = await createImageBitmap(await response.blob());
-    const scale = Math.min(1, 1000 / Math.max(bitmap.width, bitmap.height));
+    const scale = Math.min(1, 720 / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(bitmap.width*scale); canvas.height = Math.round(bitmap.height*scale);
     const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
-    return {data:canvas.toDataURL('image/jpeg',0.9),width:canvas.width,height:canvas.height};
+    return {data:canvas.toDataURL('image/jpeg',0.78),width:canvas.width,height:canvas.height};
   }
   let pdfExporting = false;
   async function downloadCatalogPdf() {
@@ -806,7 +806,7 @@ const AK_CATALOG_PDF_FONT="AAEAAAASAQAABAAgR0RFRgLh80EAAAEsAAAFxkdQT1MVIAsaAAAG9
         if(!session||!dialog.open)throw Error('Export cancelled.');
       }
       const logo=await pdfPhoto('https://admin.animekingdom.in/logo.jpeg');
-      const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:true});
+      const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',compress:false});
       pdf.addFileToVFS('NotoSans-Regular.ttf',AK_CATALOG_PDF_FONT);pdf.addFont('NotoSans-Regular.ttf','Catalog','normal');pdf.setFont('Catalog','normal');
       pdf.setProperties({title:'Anime Kingdom Product Catalog',subject:'Product photos, prices and details',author:'Anime Kingdom',creator:'Anime Kingdom',keywords:'action figures, collectibles'});
       const price=n=>'₹'+new Intl.NumberFormat('en-IN',{maximumFractionDigits:2}).format(n);
@@ -834,9 +834,11 @@ const AK_CATALOG_PDF_FONT="AAEAAAASAQAABAAgR0RFRgLh80EAAAEsAAAFxkdQT1MVIAsaAAAG9
         if(specs){pdf.setFontSize(8);pdf.setTextColor(109,74,140);pdf.text(specs,tx,Math.min(cy,y+115));}
       }
       heading();
+      const pageCount=Math.ceil(snapshot.length/2);
       for(let i=0;i<snapshot.length;i++){
         if(i>0&&i%2===0){pdf.addPage();heading();}
         draw(snapshot[i],photoList[i],i%2===0?34:161);
+        if(i%2===1||i===snapshot.length-1){notice.textContent='Building PDF: '+Math.ceil((i+1)/2)+' of '+pageCount+' pages';await new Promise(resolve=>setTimeout(resolve,0));}
       }
       if(!session||!dialog.open)throw Error('Export cancelled.');
       cachedPdfBlob=pdf.output('blob');cachedPdfKey=exportKey;savePdfBlob(cachedPdfBlob);notice.hidden=true;
