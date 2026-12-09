@@ -26,8 +26,16 @@ function createServer() {
       return;
     }
     let pathname;
-    try { pathname = new URL(req.url, 'http://localhost').pathname; }
+    let requestUrl;
+    try { requestUrl = new URL(req.url, 'http://localhost'); pathname = requestUrl.pathname; }
     catch { res.writeHead(400).end(); return; }
+    if (pathname === '/catalog-image') {
+      serveCatalogImage(req, res, requestUrl).catch(() => {
+        if (!res.headersSent) res.writeHead(502, { 'Cache-Control': 'no-store' });
+        res.end();
+      });
+      return;
+    }
     if (pathname === '/healthz') {
       res.writeHead(200, { 'Content-Type': 'text/plain' }).end(req.method === 'HEAD' ? undefined : 'ok');
       return;
@@ -46,6 +54,82 @@ function createServer() {
       res.end(req.method === 'HEAD' ? undefined : data);
     });
   });
+}
+
+const catalogImageHosts = new Set(['animekingdom.in', 'www.animekingdom.in']);
+const catalogImageTypes = new Set(['image/avif', 'image/gif', 'image/jpeg', 'image/png', 'image/webp']);
+const catalogImageLimit = 12 * 1024 * 1024;
+
+async function serveCatalogImage(req, res, requestUrl) {
+  const raw = requestUrl.searchParams.get('url');
+  if (!raw) { res.writeHead(400, { 'Cache-Control': 'no-store' }).end(); return; }
+  let target;
+  try { target = new URL(raw); } catch { res.writeHead(400, { 'Cache-Control': 'no-store' }).end(); return; }
+  if (!isAllowedCatalogImage(target)) { res.writeHead(403, { 'Cache-Control': 'no-store' }).end(); return; }
+
+  let upstream;
+  try {
+    upstream = await fetch(target, { signal: AbortSignal.timeout(15000), redirect: 'manual' });
+    if (upstream.status >= 300 && upstream.status < 400) {
+      const location = upstream.headers.get('location');
+      await upstream.body?.cancel();
+      if (!location) { res.writeHead(502, { 'Cache-Control': 'no-store' }).end(); return; }
+      target = new URL(location, target);
+      if (!isAllowedCatalogImage(target)) { res.writeHead(403, { 'Cache-Control': 'no-store' }).end(); return; }
+      upstream = await fetch(target, { signal: AbortSignal.timeout(15000), redirect: 'manual' });
+    }
+  } catch { res.writeHead(502, { 'Cache-Control': 'no-store' }).end(); return; }
+
+  const type = (upstream.headers.get('content-type') || '').split(';', 1)[0].trim().toLowerCase();
+  const declaredSize = Number(upstream.headers.get('content-length'));
+  if (!upstream.ok || !catalogImageTypes.has(type) || (Number.isFinite(declaredSize) && declaredSize > catalogImageLimit)) {
+    await upstream.body?.cancel();
+    res.writeHead(upstream.ok ? 415 : 502, { 'Cache-Control': 'no-store' }).end();
+    return;
+  }
+  let image;
+  try { image = await readLimitedImage(upstream, catalogImageLimit); }
+  catch (error) {
+    res.writeHead(error.code === 'TOO_LARGE' ? 413 : 502, { 'Cache-Control': 'no-store' }).end();
+    return;
+  }
+  if (!image.length) { res.writeHead(502, { 'Cache-Control': 'no-store' }).end(); return; }
+  res.writeHead(200, {
+    'Content-Type': type,
+    'Content-Length': image.length,
+    'Cache-Control': 'public, max-age=86400',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer'
+  });
+  res.end(req.method === 'HEAD' ? undefined : image);
+}
+
+async function readLimitedImage(response, limit) {
+  if (!response.body) throw new Error('Empty image response');
+  const reader = response.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) {
+        await reader.cancel();
+        const error = new Error('Image is too large');
+        error.code = 'TOO_LARGE';
+        throw error;
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } finally { reader.releaseLock(); }
+  return Buffer.concat(chunks, size);
+}
+
+function isAllowedCatalogImage(url) {
+  return url.protocol === 'https:' && !url.username && !url.password &&
+    (!url.port || url.port === '443') && catalogImageHosts.has(url.hostname.toLowerCase()) &&
+    /\.(?:avif|gif|jpe?g|png|webp)$/i.test(url.pathname);
 }
 if (require.main === module) {
   const port = process.env.PORT || 3000;

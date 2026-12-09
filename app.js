@@ -61,6 +61,8 @@ function render(){if(tab==='certificates'){renderCertificates();return;}if(['das
  element('p','Total '+money(data.total)+' · '+(row.payment_method||data.paymentMethod||'Unknown payment method'),card).className='money';
  const a=data.address||{};element('p',[a.address,a.city,a.state,a.pin].filter(Boolean).join(', '),card);element('p',[row.phone,row.email].filter(Boolean).join(' · '),card);
  element('p','Payment: '+(data.paymentStatus||'Not recorded'),card);
+ if(data.discountSource==='diwali-10')element('p','Diwali extra 10% saving: '+money(data.discount),card).className='success';
+ for(const gift of data.gifts||[]){if(gift.id==='diwali-silver-coin-1g'){element('p','FREE GIFT TO PACK · 1 g silver coin × 1',card).className='badge';element('p','Include one 1 gram silver coin with this qualifying order. Gift price: ₹0.',card).className='field-help';}}
  if((row.payment_method||data.paymentMethod)==='upi'||row.utr_number||data.upiReference||data.paymentScreenshot){
  const payment=element('section',undefined,card);payment.className='payment-details';element('h4','UPI payment details',payment);
  element('p','UTR / reference: '+(row.utr_number||data.upiReference||'Not provided'),payment);
