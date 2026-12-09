@@ -773,7 +773,8 @@ const AK_CATALOG_PDF_FONT="AAEAAAASAQAABAAgR0RFRgLh80EAAAEsAAAFxkdQT1MVIAsaAAAG9
     let requestUrl = url.href;
     if (['animekingdom.in','www.animekingdom.in','iuftepknrbankwkfdbuc.supabase.co'].includes(url.hostname)) {
       if (url.hostname !== 'iuftepknrbankwkfdbuc.supabase.co') url.searchParams.set('catalog-pdf','20261118clean');
-      requestUrl = '/catalog-image?url=' + encodeURIComponent(url.href);
+      const encodedSource = btoa(url.href).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+      requestUrl = '/catalog-image?src=' + encodedSource;
     }
     const response = await fetch(requestUrl, {signal:AbortSignal.timeout(20000),cache:'force-cache'});
     if (!response.ok) throw Error('A product photo could not load. Please retry.');

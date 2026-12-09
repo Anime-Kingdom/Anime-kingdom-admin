@@ -62,7 +62,14 @@ const catalogImageTypes = new Set(['image/avif', 'image/gif', 'image/jpeg', 'ima
 const catalogImageLimit = 12 * 1024 * 1024;
 
 async function serveCatalogImage(req, res, requestUrl) {
-  const raw = requestUrl.searchParams.get('url');
+  let raw = requestUrl.searchParams.get('url');
+  const encoded = requestUrl.searchParams.get('src');
+  if (!raw && encoded && /^[A-Za-z0-9_-]{1,4096}$/.test(encoded)) {
+    try {
+      const bytes = Buffer.from(encoded, 'base64url');
+      if (bytes.toString('base64url') === encoded) raw = bytes.toString('utf8');
+    } catch { /* Invalid encoded image URL. */ }
+  }
   if (!raw) { res.writeHead(400, { 'Cache-Control': 'no-store' }).end(); return; }
   let target;
   try { target = new URL(raw); } catch { res.writeHead(400, { 'Cache-Control': 'no-store' }).end(); return; }
