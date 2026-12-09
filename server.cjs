@@ -57,6 +57,7 @@ function createServer() {
 }
 
 const catalogImageHosts = new Set(['animekingdom.in', 'www.animekingdom.in']);
+const catalogStorageHost = 'iuftepknrbankwkfdbuc.supabase.co';
 const catalogImageTypes = new Set(['image/avif', 'image/gif', 'image/jpeg', 'image/png', 'image/webp']);
 const catalogImageLimit = 12 * 1024 * 1024;
 
@@ -127,8 +128,11 @@ async function readLimitedImage(response, limit) {
 }
 
 function isAllowedCatalogImage(url) {
+  const host = url.hostname.toLowerCase();
+  const allowedHost = catalogImageHosts.has(host) || host === catalogStorageHost;
+  const allowedStoragePath = host !== catalogStorageHost || /^\/storage\/v1\/object\/public\/ak-product-images\/[^/]+\.(?:avif|gif|jpe?g|png|webp)$/i.test(url.pathname);
   return url.protocol === 'https:' && !url.username && !url.password &&
-    (!url.port || url.port === '443') && catalogImageHosts.has(url.hostname.toLowerCase()) &&
+    (!url.port || url.port === '443') && allowedHost && allowedStoragePath &&
     /\.(?:avif|gif|jpe?g|png|webp)$/i.test(url.pathname);
 }
 if (require.main === module) {

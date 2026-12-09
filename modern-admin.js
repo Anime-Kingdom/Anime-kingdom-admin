@@ -771,8 +771,8 @@ const AK_CATALOG_PDF_FONT="AAEAAAASAQAABAAgR0RFRgLh80EAAAEsAAAFxkdQT1MVIAsaAAAG9
   async function loadPdfPhoto(src) {
     const url = new URL(src);
     let requestUrl = url.href;
-    if (['animekingdom.in','www.animekingdom.in'].includes(url.hostname)) {
-      url.searchParams.set('catalog-pdf','20261118clean');
+    if (['animekingdom.in','www.animekingdom.in','iuftepknrbankwkfdbuc.supabase.co'].includes(url.hostname)) {
+      if (url.hostname !== 'iuftepknrbankwkfdbuc.supabase.co') url.searchParams.set('catalog-pdf','20261118clean');
       requestUrl = '/catalog-image?url=' + encodeURIComponent(url.href);
     }
     const response = await fetch(requestUrl, {signal:AbortSignal.timeout(20000),cache:'force-cache'});
